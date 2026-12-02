@@ -1,3 +1,7 @@
+#IDE
+*.geany
+project.py
+
 # Prerequisites
 *.d
 
@@ -39,3 +43,7 @@
 
 # debug information files
 *.dwo
+
+# Build
+build
+build/*

@@ -21,7 +21,11 @@ repos:
         name: cppcheck
         language: system
         types_or: [c++, c]
-        entry: cppcheck --error-exitcode=1 --inline-suppr --enable=all --std=c++23
+        entry: cppcheck --error-exitcode=1 
+          --inline-suppr 
+          --enable=all 
+          --check-level=exhaustive
+          --std=c++23 
           --force -Iinclude
           --suppress=missingIncludeSystem
           --suppress=checkersReport

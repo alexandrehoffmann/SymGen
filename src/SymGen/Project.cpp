@@ -1,4 +1,3 @@
-#include "SymGen/CompileOptionLess.hpp"
 #include <SymGen/Project.hpp>
 
 #include <algorithm>
@@ -9,6 +8,7 @@
 #include <filesystem>
 #include <flat_set>
 #include <format>
+#include <functional>
 #include <iterator>
 #include <optional>
 #include <ranges>
@@ -18,11 +18,13 @@
 #include <utility>
 
 #include <SymGen/CompileOption.hpp>
+#include <SymGen/CompileOptionLess.hpp>
 #include <SymGen/Compiler.hpp>
 #include <SymGen/File/File.hpp>
 #include <SymGen/File/Indent.hpp>
 #include <SymGen/Misc/JoinView.hpp>
 #include <SymGen/OnOff.hpp>
+#include <SymGen/Package.hpp>
 #include <SymGen/ProjectOption.hpp>
 
 namespace symgen
@@ -31,14 +33,14 @@ namespace symgen
 Project::Project(const Metadata& p_metadata)
     : m_metadata(p_metadata)
 {
-  addDefaultOptions();
+  addDefaultPackages();
   addDefaultCompileOptions();
 }
 
 Project::Project(Metadata&& p_metadata)
     : m_metadata(std::move(p_metadata))
 {
-  addDefaultOptions();
+  addDefaultPackages();
   addDefaultCompileOptions();
 }
 
@@ -46,7 +48,7 @@ Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
     : m_metadata(p_metadata)
     , m_cmakePrefix(p_cmakePrefix)
 {
-  addDefaultOptions();
+  addDefaultPackages();
   addDefaultCompileOptions();
 }
 
@@ -54,7 +56,7 @@ Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
     : m_metadata(std::move(p_metadata))
     , m_cmakePrefix(p_cmakePrefix)
 {
-  addDefaultOptions();
+  addDefaultPackages();
   addDefaultCompileOptions();
 }
 
@@ -121,10 +123,13 @@ void Project::addCompileOptions(Compiler p_compiler, std::span<const std::string
   addCompileOptions(std::array{ p_compiler }, p_compileOptions, p_projectOption);
 }
 
-void Project::addDefaultOptions()
+void Project::addDefaultPackages()
 {
-  m_options.emplace(addPrefixTo("ENABLE_SANITIZERS"), "Generate compile_commands.json", OFF);
-  m_options.emplace(addPrefixTo("BUILD_DOC"), "Build Doxygen documentation", OFF);
+  ProjectOption buildDocOption(addPrefixTo("BUILD_DOC"), "Build Doxygen documentation", OFF);
+
+  const auto it = m_options.insert(std::move(buildDocOption)).first;
+
+  addPackage(Package({ "doxygen" }, *it));
 }
 
 void Project::addDefaultCompileOptions()
@@ -137,15 +142,13 @@ void Project::addDefaultCompileOptions()
 
   const std::array<std::string, 1> sanitizers{ "-fsanitize=address,undefined,memory" };
   const std::array<std::string, 1> msvCSanitizers{ "/fsanitize=address" };
-  const ProjectOption sanitizersOption(addPrefixTo("ENABLE_SANITIZERS"), "Generate compile_commands.json", OFF);
 
-  if (!getOption(sanitizersOption.getName()))
-  {
-    addDefaultOptions();
-  }
+  ProjectOption enableSanitizersOption(addPrefixTo("ENABLE_SANITIZERS"), "Enable sanitizers", OFF);
 
-  addCompileOptions(std::array{ Compiler::GCC, Compiler::CLANG }, sanitizers, sanitizersOption);
-  addCompileOptions(Compiler::MSVC, msvCSanitizers, sanitizersOption);
+  const auto it = m_options.insert(std::move(enableSanitizersOption)).first;
+
+  addCompileOptions(std::array{ Compiler::GCC, Compiler::CLANG }, sanitizers, *it);
+  addCompileOptions(Compiler::MSVC, msvCSanitizers, *it);
 }
 
 std::optional<ProjectOptionCRef> Project::getOption(std::string_view p_optionName) const noexcept
@@ -187,6 +190,7 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
     p_file.writeln("DESCRIPTION {}", m_metadata.description);
     p_file.writeln("LANGUAGES {})", join(m_metadata.languages, " "));
   }
+
   p_file.writeln("");
   p_file.writeSection("Project options");
   p_file.writeln("");
@@ -202,6 +206,27 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
     p_file.writeln("option({:<{}} {:<{}} {})", option.getName(), nameAlignLen, std::format("\"{}\"", option.getDescription()),
                    descAlignLen + 2, option.getDefaultValue() == ON ? "ON" : "OFF");
   }
+
+  p_file.writeln("");
+  p_file.writeSection("Packages");
+  p_file.writeln("");
+
+  constexpr auto packageWithGit = [](const Package& p_package) { return p_package.hasGitSource(); };
+
+  for (const Package& package : m_packages | std::views::filter(std::not_fn(packageWithGit)))
+  {
+    writeFindPackage(p_file, package);
+  }
+  for (const Package& package : m_packages | std::views::filter(packageWithGit))
+  {
+    writeFetchPackage(p_file, package);
+  }
+
+  for (const Package& package : m_packages | std::views::filter(packageWithGit))
+  {
+    writeMakeAvailable(p_file, package);
+  }
+
   p_file.writeln("");
   p_file.writeSection("Clang and GCC Compile options");
   p_file.writeln("");
@@ -227,6 +252,52 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
   writeCompileOption(p_file, "MSVC", msvcOnlyCompileOptions);
 
   return {};
+}
+
+void Project::writeFindPackage(File& p_file, const Package& p_package)
+{
+  if (p_package.getProjectOption())
+  {
+    p_file.writeln("if({})", p_package.getProjectOption()->get().getName());
+    {
+      Indent indent;
+      p_file.writeln("find_package({}{})", p_package.getName(), p_package.getFindPackageArguments());
+    }
+    p_file.writeln("endif()");
+  }
+  else
+  {
+    p_file.writeln("find_package({}{})", p_package.getName(), p_package.getFindPackageArguments());
+  }
+}
+
+void Project::writeFetchPackage(File& p_file, const Package& p_package)
+{
+  p_file.writeln("FetchContent_Declare({})", p_package.getName());
+  {
+    Indent indent;
+    assert(p_package.getGitRepository() && "Git repository must be specified for FetchContent_Declare");
+    p_file.writeln("GIT_REPOSITORY {}", *p_package.getGitRepository());
+    p_file.writeln("GIT_TAG {}", p_package.getGitTag().value_or("main"));
+    p_file.writeln("FIND_PACKAGE_ARGS {}", p_package.getFindPackageArguments());
+  }
+}
+
+void Project::writeMakeAvailable(File& p_file, const Package& p_package)
+{
+  if (p_package.getProjectOption())
+  {
+    p_file.writeln("if({})", p_package.getProjectOption()->get().getName());
+    {
+      Indent indent;
+      p_file.writeln("FetchContent_MakeAvailable({})", p_package.getName());
+    }
+    p_file.writeln("endif()");
+  }
+  else
+  {
+    p_file.writeln("FetchContent_MakeAvailable({})", p_package.getName());
+  }
 }
 
 } // namespace symgen

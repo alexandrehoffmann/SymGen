@@ -23,6 +23,8 @@
 #include <SymGen/File/File.hpp>
 #include <SymGen/Language.hpp>
 #include <SymGen/OnOff.hpp>
+#include <SymGen/Package.hpp>
+#include <SymGen/PackageLess.hpp>
 #include <SymGen/ProjectOption.hpp>
 #include <SymGen/ProjectOptionLess.hpp>
 
@@ -94,6 +96,18 @@ public:
   void addOption(ProjectOption&& p_option) noexcept { m_options.insert(std::move(p_option)); }
 
   /**
+   * @brief Adds a package to the project.
+   * @param p_package The package to add.
+   */
+  void addPackage(const Package& p_package) noexcept { m_packages.insert(p_package); }
+
+  /**
+   * @brief Adds a package to the project using move semantics.
+   * @param p_package The package to add.
+   */
+  void addPackage(Package&& p_package) noexcept { m_packages.insert(std::move(p_package)); }
+
+  /**
    * @brief Adds compile options for the specified compiler.
    * @param p_compiler The compiler to which the options should be added.
    * @param p_compileOption The compile options to add for the specified compiler.
@@ -163,9 +177,15 @@ private:
   // cppcheck-suppress unusedStructMember ; false positive
   static constexpr std::string_view CMAKE_MINIMUM_VERSION = "3.24";
 
-  void addDefaultOptions();
+  void addDefaultPackages();
 
   void addDefaultCompileOptions();
+
+  static void writeFindPackage(File& p_file, const Package& p_package);
+
+  static void writeFetchPackage(File& p_file, const Package& p_package);
+
+  static void writeMakeAvailable(File& p_file, const Package& p_package);
 
   template <std::ranges::input_range CompileOptions>
     requires(std::same_as<std::ranges::range_value_t<CompileOptions>, CompileOption>)
@@ -180,6 +200,7 @@ private:
   Metadata m_metadata;
   std::optional<std::string> m_cmakePrefix = std::nullopt;
   std::set<ProjectOption, ProjectOptionLess> m_options;
+  std::flat_set<Package, PackageLess> m_packages;
   std::flat_set<CompileOption, CompileOptionLess> m_compileOptions;
 };
 

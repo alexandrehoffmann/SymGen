@@ -1,6 +1,10 @@
 #include <SymGen/File/File.hpp>
 
+#include <cstdio>
+#include <filesystem>
+#include <print>
 #include <ranges>
+#include <string_view>
 
 // NOLINTBEGIN(cppcoreguidelines-owning-memory) : point of this class
 

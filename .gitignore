@@ -1,6 +1,7 @@
 #IDE
 *.geany
 project.py
+.vscode/*
 
 # Prerequisites
 *.d

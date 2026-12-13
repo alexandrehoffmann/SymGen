@@ -20,29 +20,29 @@ enum class Compiler : uint8_t
 } // namespace symgen
 
 template <>
-struct std::formatter<symgen::Compiler>
+struct std::formatter<symgen::Compiler, char>
 {
-  template <typename FormatContext>
+  template <class ParseContext>
   // cppcheck-suppress functionStatic
-  FormatContext::iterator parse(FormatContext& ctx) noexcept
+  ParseContext::iterator parse(ParseContext& p_ctx) noexcept
   {
-    return ctx.out();
+    return p_ctx.begin();
   }
 
   template <typename FormatContext>
   // cppcheck-suppress functionStatic
-  FormatContext::iterator format(symgen::Compiler compiler, FormatContext& ctx) const noexcept
+  FormatContext::iterator format(symgen::Compiler p_compiler, FormatContext& p_ctx) const noexcept
   {
-    switch (compiler)
+    switch (p_compiler)
     {
     case symgen::Compiler::GCC:
-      return std::format_to(ctx.out(), "GCC");
+      return std::format_to(p_ctx.out(), "GCC");
     case symgen::Compiler::CLANG:
-      return std::format_to(ctx.out(), "CLANG");
+      return std::format_to(p_ctx.out(), "CLANG");
     case symgen::Compiler::MSVC:
-      return std::format_to(ctx.out(), "MSVC");
+      return std::format_to(p_ctx.out(), "MSVC");
     default:
-      return std::format_to(ctx.out(), "unknown");
+      return std::format_to(p_ctx.out(), "unknown");
     }
   }
 };

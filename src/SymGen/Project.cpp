@@ -1,17 +1,24 @@
+#include "SymGen/CompileOptionLess.hpp"
 #include <SymGen/Project.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cassert>
 #include <cstddef>
 #include <expected>
 #include <filesystem>
+#include <flat_set>
 #include <format>
 #include <iterator>
 #include <optional>
 #include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include <SymGen/CompileOption.hpp>
+#include <SymGen/Compiler.hpp>
 #include <SymGen/File/File.hpp>
 #include <SymGen/File/Indent.hpp>
 #include <SymGen/Misc/JoinView.hpp>
@@ -25,12 +32,14 @@ Project::Project(const Metadata& p_metadata)
     : m_metadata(p_metadata)
 {
   addDefaultOptions();
+  addDefaultCompileOptions();
 }
 
 Project::Project(Metadata&& p_metadata)
     : m_metadata(std::move(p_metadata))
 {
   addDefaultOptions();
+  addDefaultCompileOptions();
 }
 
 Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
@@ -38,6 +47,7 @@ Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
     , m_cmakePrefix(p_cmakePrefix)
 {
   addDefaultOptions();
+  addDefaultCompileOptions();
 }
 
 Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
@@ -45,13 +55,14 @@ Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
     , m_cmakePrefix(p_cmakePrefix)
 {
   addDefaultOptions();
+  addDefaultCompileOptions();
 }
 
 std::string Project::addPrefixTo(std::string_view p_varName) const
 {
-  const size_t retSize
-      = p_varName.size() + 1
-        + m_cmakePrefix.transform([](std::string_view p_cmakePrefix) -> size_t { return p_cmakePrefix.size(); }).value_or(size_t{});
+  const auto stringSize = [](std::string_view p_str) -> size_t { return p_str.size(); };
+
+  const size_t retSize = p_varName.size() + 1 + m_cmakePrefix.transform(stringSize).value_or(size_t{});
 
   std::string ret;
   ret.reserve(retSize + 1);
@@ -67,10 +78,74 @@ std::string Project::addPrefixTo(std::string_view p_varName) const
   return ret;
 }
 
+void Project::addCompileOptions(std::span<const Compiler> p_compilers, std::span<const std::string> p_compileOptions) noexcept
+{
+  for (const std::string_view compileOption : p_compileOptions)
+  {
+    const auto it = m_compileOptions.find(CompileOptionLess::TransparentKey{ compileOption });
+
+    if (it != m_compileOptions.end())
+    {
+      CompileOption newOption(*it);
+      newOption.enableFor(p_compilers);
+
+      m_compileOptions.erase(it);
+      m_compileOptions.emplace(std::move(newOption));
+    }
+    else
+    {
+      m_compileOptions.emplace(compileOption, p_compilers);
+    }
+  }
+}
+
+void Project::addCompileOptions(Compiler p_compiler, std::span<const std::string> p_compileOptions) noexcept
+{
+  addCompileOptions(std::array{ p_compiler }, p_compileOptions);
+}
+
+void Project::addCompileOptions(std::span<const Compiler> p_compilers, std::span<const std::string> p_compileOptions,
+                                const ProjectOption& p_projectOption) noexcept
+{
+  const auto projectOption = m_options.insert(p_projectOption).first;
+
+  for (const std::string_view compileOption : p_compileOptions)
+  {
+    m_compileOptions.emplace(compileOption, p_compilers, *projectOption);
+  }
+}
+
+void Project::addCompileOptions(Compiler p_compiler, std::span<const std::string> p_compileOptions,
+                                const ProjectOption& p_projectOption) noexcept
+{
+  addCompileOptions(std::array{ p_compiler }, p_compileOptions, p_projectOption);
+}
+
 void Project::addDefaultOptions()
 {
   m_options.emplace(addPrefixTo("ENABLE_SANITIZERS"), "Generate compile_commands.json", OFF);
   m_options.emplace(addPrefixTo("BUILD_DOC"), "Build Doxygen documentation", OFF);
+}
+
+void Project::addDefaultCompileOptions()
+{
+  const std::array<std::string, 2> clangGcc{ "-Wall", "-Wextra" };
+  const std::array<std::string, 1> msvc{ "/W4" };
+
+  addCompileOptions(std::array{ Compiler::GCC, Compiler::CLANG }, clangGcc);
+  addCompileOptions(Compiler::MSVC, msvc);
+
+  const std::array<std::string, 1> sanitizers{ "-fsanitize=address,undefined,memory" };
+  const std::array<std::string, 1> msvCSanitizers{ "/fsanitize=address" };
+  const ProjectOption sanitizersOption(addPrefixTo("ENABLE_SANITIZERS"), "Generate compile_commands.json", OFF);
+
+  if (!getOption(sanitizersOption.getName()))
+  {
+    addDefaultOptions();
+  }
+
+  addCompileOptions(std::array{ Compiler::GCC, Compiler::CLANG }, sanitizers, sanitizersOption);
+  addCompileOptions(Compiler::MSVC, msvCSanitizers, sanitizersOption);
 }
 
 std::optional<ProjectOptionCRef> Project::getOption(std::string_view p_optionName) const noexcept
@@ -128,8 +203,28 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
                    descAlignLen + 2, option.getDefaultValue() == ON ? "ON" : "OFF");
   }
   p_file.writeln("");
-  p_file.writeSection("Compile options");
+  p_file.writeSection("Clang and GCC Compile options");
   p_file.writeln("");
+
+  auto clangAndGccCompileOptions
+      = m_compileOptions
+        | std::views::filter([](const CompileOption& option) { return option.isEnabledFor(std::array{ Compiler::GCC, Compiler::CLANG }); });
+  auto clangOnlyCompileOptions
+      = m_compileOptions | std::views::filter([](const CompileOption& option) { return option.isOnlyEnabledFor(Compiler::CLANG); });
+  auto gccOnlyCompileOptions
+      = m_compileOptions | std::views::filter([](const CompileOption& option) { return option.isOnlyEnabledFor(Compiler::GCC); });
+  auto msvcOnlyCompileOptions
+      = m_compileOptions | std::views::filter([](const CompileOption& option) { return option.isOnlyEnabledFor(Compiler::MSVC); });
+
+  writeCompileOption(p_file, "CLANG_AND_GCC", clangAndGccCompileOptions);
+  writeCompileOption(p_file, "CLANG", clangOnlyCompileOptions);
+  writeCompileOption(p_file, "GCC", gccOnlyCompileOptions);
+
+  p_file.writeln("");
+  p_file.writeSection("MSVC Compile options");
+  p_file.writeln("");
+
+  writeCompileOption(p_file, "MSVC", msvcOnlyCompileOptions);
 
   return {};
 }

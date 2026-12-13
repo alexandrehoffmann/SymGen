@@ -30,35 +30,35 @@ struct std::formatter<symgen::Language, char>
   /**
    * @brief Parses the format specification for symgen::Language.
    * @tparam ParseContext The type of the parse context.
-   * @param ctx The parse context.
+   * @param p_ctx The parse context.
    * @return An iterator to the end of the parsed text.
    */
   template <class ParseContext>
   // cppcheck-suppress functionStatic
-  constexpr ParseContext::iterator parse(ParseContext& ctx) noexcept
+  constexpr ParseContext::iterator parse(ParseContext& p_ctx) noexcept
   {
-    return ctx.begin();
+    return p_ctx.begin();
   }
 
   /**
    * @brief Formats a symgen::Language value for output.
    * @tparam FormatContext The type of the format context.
-   * @param language The symgen::Language value to format.
-   * @param ctx The format context.
+   * @param p_language The symgen::Language value to format.
+   * @param p_ctx The format context.
    * @return An iterator to the end of the formatted text.
    */
   template <class FormatContext>
   // cppcheck-suppress functionStatic
-  FormatContext::iterator format(const symgen::Language language, FormatContext& ctx) const
+  FormatContext::iterator format(const symgen::Language p_language, FormatContext& p_ctx) const
   {
-    switch (language)
+    switch (p_language)
     {
     case symgen::Language::C:
-      return std::format_to(ctx.out(), "C");
+      return std::format_to(p_ctx.out(), "C");
     case symgen::Language::CXX:
-      return std::format_to(ctx.out(), "CXX");
+      return std::format_to(p_ctx.out(), "CXX");
     default:
-      return std::format_to(ctx.out(), "unknown");
+      return std::format_to(p_ctx.out(), "unknown");
     }
   }
 };

@@ -47,6 +47,9 @@ private:
   int m_defaultValue;
 };
 
+bool operator==(const ProjectOption& p_lhs, const ProjectOption& p_rhs) noexcept;
+bool operator<(const ProjectOption& p_lhs, const ProjectOption& p_rhs) noexcept;
+
 using ProjectOptionCRef = std::reference_wrapper<const ProjectOption>;
 
 } // namespace symgen

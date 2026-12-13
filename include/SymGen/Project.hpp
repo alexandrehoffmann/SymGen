@@ -2,18 +2,27 @@
 #define SYMGEN_PROJECT_HPP
 
 #include <algorithm>
+#include <concepts>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <flat_set>
+#include <iterator>
 #include <optional>
+#include <ranges>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include <SymGen/CompileOption.hpp>
+#include <SymGen/CompileOptionLess.hpp>
+#include <SymGen/Compiler.hpp>
 #include <SymGen/File/File.hpp>
 #include <SymGen/Language.hpp>
+#include <SymGen/OnOff.hpp>
 #include <SymGen/ProjectOption.hpp>
 #include <SymGen/ProjectOptionLess.hpp>
 
@@ -85,6 +94,37 @@ public:
   void addOption(ProjectOption&& p_option) noexcept { m_options.insert(std::move(p_option)); }
 
   /**
+   * @brief Adds compile options for the specified compiler.
+   * @param p_compiler The compiler to which the options should be added.
+   * @param p_compileOption The compile options to add for the specified compiler.
+   */
+  void addCompileOptions(Compiler p_compiler, std::span<const std::string> p_compileOption) noexcept;
+
+  /**
+   * @brief Adds compile options for the specified compilers.
+   * @param p_compilers The compilers to which the options should be added.
+   * @param p_compileOption The compile options to add for the specified compilers.
+   */
+  void addCompileOptions(std::span<const Compiler> p_compilers, std::span<const std::string> p_compileOption) noexcept;
+
+  /**
+   * @brief Adds compile options for the specified compiler that are conditional on a project option.
+   * @param p_compiler The compiler to which the options should be added.
+   * @param p_compileOption The compile options to add for the specified compiler.
+   * @param p_projectOption The project option that controls whether these compile options are applied.
+   */
+  void addCompileOptions(Compiler p_compiler, std::span<const std::string> p_compileOption, const ProjectOption& p_projectOption) noexcept;
+
+  /**
+   * @brief Adds compile options for the specified compilers that are conditional on a project option.
+   * @param p_compilers The compilers to which the options should be added.
+   * @param p_compileOption The compile options to add for the specified compilers.
+   * @param p_projectOption The project option that controls whether these compile options are applied.
+   */
+  void addCompileOptions(std::span<const Compiler> p_compilers, std::span<const std::string> p_compileOption,
+                         const ProjectOption& p_projectOption) noexcept;
+
+  /**
    * @brief Checks if the project has an option with the given name.
    * @param p_optionName The name of the project option to check.
    * @return True if the option exists, false otherwise.
@@ -125,13 +165,26 @@ private:
 
   void addDefaultOptions();
 
+  void addDefaultCompileOptions();
+
+  template <std::ranges::input_range CompileOptions>
+    requires(std::same_as<std::ranges::range_value_t<CompileOptions>, CompileOption>)
+  void writeCompileOption(File& p_file, std::string_view p_label, CompileOptions& p_compileOptions) const;
+
+  template <std::input_iterator Iterator, std::sentinel_for<Iterator> Sentinel>
+    requires(std::same_as<std::iter_value_t<Iterator>, CompileOption>)
+  static Iterator writeCompileOption(File& p_file, Iterator p_first, Sentinel p_bound);
+
   std::string addPrefixTo(std::string_view p_varName) const;
 
   Metadata m_metadata;
   std::optional<std::string> m_cmakePrefix = std::nullopt;
   std::set<ProjectOption, ProjectOptionLess> m_options;
+  std::flat_set<CompileOption, CompileOptionLess> m_compileOptions;
 };
 
 } // namespace symgen
+
+#include <SymGen/Project_impl.hpp>
 
 #endif // SYMGEN_PROJECT_HPP

@@ -46,9 +46,8 @@ struct std::formatter<symgen::Compiler, char>
       return std::format_to(p_ctx.out(), "CLANG");
     case symgen::Compiler::MSVC:
       return std::format_to(p_ctx.out(), "MSVC");
-    default:
-      return std::format_to(p_ctx.out(), "unknown");
     }
+    return p_ctx.out(); // Fallback, should not reach here
   }
 };
 

@@ -7,6 +7,9 @@
 #include <SymGen/File/File.hpp>
 #include <SymGen/File/Indent.hpp>
 #include <SymGen/ProjectOption.hpp>
+#include <SymGen/Targets/Executable.hpp>
+#include <SymGen/Targets/Interface.hpp>
+#include <SymGen/Targets/Library.hpp>
 
 namespace symgen
 {
@@ -45,11 +48,42 @@ void Directory::addSubDirectory(const Directory& p_subdirectory) noexcept
 
 File Directory::writeToFile(File p_file, bool p_isRecursive) const
 {
-  if (!m_subdirectories.empty())
+  if (not m_interfaces.empty() or not m_libraries.empty())
   {
-    p_file.writeSection("Subdirectories");
     p_file.writeln("");
+    p_file.writeSection("Libraries");
+    p_file.writeln("");
+
+    for (const Interface& interface : m_interfaces)
+    {
+      p_file = interface.declare(std::move(p_file));
+    }
+    for (const Library& library : m_libraries)
+    {
+      p_file = library.declare(std::move(p_file));
+    }
   }
+
+  if (not m_executables.empty())
+  {
+    p_file.writeln("");
+    p_file.writeSection("Executables");
+    p_file.writeln("");
+
+    for (const Executable& executable : m_executables)
+    {
+      p_file = executable.declare(std::move(p_file));
+    }
+  }
+
+  if (m_subdirectories.empty())
+  {
+    return p_file;
+  }
+
+  p_file.writeln("");
+  p_file.writeSection("Subdirectories");
+  p_file.writeln("");
 
   for (const Directory& subdirectory : m_subdirectories)
   {

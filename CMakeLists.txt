@@ -132,6 +132,13 @@ target_sources(SymGen PRIVATE
 	src/SymGen/Package.cpp
 	src/SymGen/Project.cpp
 	src/SymGen/ProjectOption.cpp
+	src/SymGen/Targets/AbstractTarget.cpp
+	src/SymGen/Targets/Executable.cpp
+	src/SymGen/Targets/AbstractTargetWithSources.cpp
+	src/SymGen/Targets/Interface.cpp
+	src/SymGen/Targets/Library.cpp
+	src/SymGen/Targets/Dependency.cpp
+	src/SymGen/Targets/Source.cpp
 	src/SymGen/File/File.cpp
 	src/SymGen/File/FileHandle.cpp)
 

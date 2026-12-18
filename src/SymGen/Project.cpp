@@ -29,6 +29,7 @@
 #include <SymGen/OnOff.hpp>
 #include <SymGen/Package.hpp>
 #include <SymGen/ProjectOption.hpp>
+#include <SymGen/Targets/Interface.hpp>
 
 namespace symgen
 {
@@ -39,6 +40,7 @@ Project::Project(const Metadata& p_metadata)
   addDefaultPackages();
   addDefaultCompileOptions();
   addDefaultSubDirectories();
+  addDefaultInterfaces();
 }
 
 Project::Project(Metadata&& p_metadata)
@@ -47,6 +49,7 @@ Project::Project(Metadata&& p_metadata)
   addDefaultPackages();
   addDefaultCompileOptions();
   addDefaultSubDirectories();
+  addDefaultInterfaces();
 }
 
 Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
@@ -56,6 +59,7 @@ Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
   addDefaultPackages();
   addDefaultCompileOptions();
   addDefaultSubDirectories();
+  addDefaultInterfaces();
 }
 
 Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
@@ -65,6 +69,7 @@ Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
   addDefaultPackages();
   addDefaultCompileOptions();
   addDefaultSubDirectories();
+  addDefaultInterfaces();
 }
 
 std::string Project::addPrefixTo(std::string_view p_varName) const
@@ -154,14 +159,23 @@ void Project::addDefaultCompileOptions()
 
 void Project::addDefaultSubDirectories()
 {
-  ProjectOption buildSubDirsOption(addPrefixTo("BUILD_DEMO"), "Build demos", OFF);
-  ProjectOption buildTestsOption(addPrefixTo("BUILD_TESTS"), "Build tests", OFF);
+  ProjectOption buildSubDirsOption(addPrefixTo("BUILD_DEMO"), std::format("Build demos for {}", m_metadata.name), OFF);
+  ProjectOption buildTestsOption(addPrefixTo("BUILD_TESTS"), std::format("Build tests for {}", m_metadata.name), OFF);
 
   const auto demoIt = m_options.insert(std::move(buildSubDirsOption)).first;
   const auto testsIt = m_options.insert(std::move(buildTestsOption)).first;
 
   addSubDirectory(Directory(m_rootDirectory.getPath() / "demos", *demoIt));
   addSubDirectory(Directory(m_rootDirectory.getPath() / "tests", *testsIt));
+}
+
+void Project::addDefaultInterfaces()
+{
+  Interface optionsInterface(addPrefixTo("options"));
+  Interface includeInterface(addPrefixTo("include"));
+
+  m_rootDirectory.addInterface(std::move(optionsInterface));
+  m_rootDirectory.addInterface(std::move(includeInterface));
 }
 
 std::optional<ProjectOptionCRef> Project::getOption(std::string_view p_optionName) const noexcept
@@ -245,7 +259,6 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
   p_file.writeln("");
 
   p_file = writeCompileOptions(std::move(p_file));
-  p_file.writeln("");
 
   // The rest of the file will be written by the root directory
   m_rootDirectory.writeToFile(std::move(p_file));

@@ -20,6 +20,7 @@
 #include <SymGen/CompileOption.hpp>
 #include <SymGen/CompileOptionLess.hpp>
 #include <SymGen/Compiler.hpp>
+#include <SymGen/Directory.hpp>
 #include <SymGen/File/File.hpp>
 #include <SymGen/File/Indent.hpp>
 #include <SymGen/Language.hpp>
@@ -139,6 +140,11 @@ public:
    */
   void addCompileOptions(std::span<const Compiler> p_compilers, std::span<const std::string> p_compileOption,
                          const ProjectOption& p_projectOption) noexcept;
+  /**
+   * @brief Adds a subdirectory to the project.
+   * @param p_subDirectory The subdirectory to add.
+   */
+  void addSubDirectory(const Directory& p_subDirectory) noexcept { m_rootDirectory.addSubDirectory(p_subDirectory); }
 
   /**
    * @brief Checks if the project has an option with the given name.
@@ -183,6 +189,8 @@ private:
 
   void addDefaultCompileOptions();
 
+  void addDefaultSubDirectories();
+
   File writeCompileOptions(File p_file) const;
 
   template <std::input_iterator Iterator, std::sentinel_for<Iterator> Sentinel>
@@ -203,6 +211,7 @@ private:
   std::set<ProjectOption, ProjectOptionLess> m_options;
   std::flat_set<Package, PackageLess> m_packages;
   std::flat_set<CompileOption, CompileOptionLess> m_compileOptions;
+  Directory m_rootDirectory{ std::filesystem::current_path() };
 };
 
 template <std::input_iterator Iterator, std::sentinel_for<Iterator> Sentinel>
@@ -217,7 +226,7 @@ std::pair<File, Iterator> Project::writeCompileOptions(File p_file, Iterator p_f
 
   auto compilerList = ALL_COMPILERS | std::views::filter(isEnabledForFirst);
 
-  for (Compiler compiler : compilerList)
+  for (const Compiler compiler : compilerList)
   {
     p_commonOptions[static_cast<size_t>(compilerList.front()), static_cast<size_t>(compiler)] = true;
     p_commonOptions[static_cast<size_t>(compiler), static_cast<size_t>(compilerList.front())] = true;
@@ -236,7 +245,7 @@ std::pair<File, Iterator> Project::writeCompileOptions(File p_file, Iterator p_f
 
   while (not isLast(current))
   {
-    Indent indent;
+    const Indent indent;
 
     Iterator next = std::ranges::next(current);
     p_file.writeln("{}{}", current->getName(), isLast(next) ? ")" : "");

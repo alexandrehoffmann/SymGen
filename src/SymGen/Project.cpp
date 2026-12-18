@@ -21,6 +21,7 @@
 #include <SymGen/CompileOption.hpp>
 #include <SymGen/CompileOptionLess.hpp>
 #include <SymGen/Compiler.hpp>
+#include <SymGen/Directory.hpp>
 #include <SymGen/File/File.hpp>
 #include <SymGen/File/Indent.hpp>
 #include <SymGen/Misc/JoinView.hpp>
@@ -37,6 +38,7 @@ Project::Project(const Metadata& p_metadata)
 {
   addDefaultPackages();
   addDefaultCompileOptions();
+  addDefaultSubDirectories();
 }
 
 Project::Project(Metadata&& p_metadata)
@@ -44,6 +46,7 @@ Project::Project(Metadata&& p_metadata)
 {
   addDefaultPackages();
   addDefaultCompileOptions();
+  addDefaultSubDirectories();
 }
 
 Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
@@ -52,6 +55,7 @@ Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
 {
   addDefaultPackages();
   addDefaultCompileOptions();
+  addDefaultSubDirectories();
 }
 
 Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
@@ -60,6 +64,7 @@ Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
 {
   addDefaultPackages();
   addDefaultCompileOptions();
+  addDefaultSubDirectories();
 }
 
 std::string Project::addPrefixTo(std::string_view p_varName) const
@@ -147,9 +152,21 @@ void Project::addDefaultCompileOptions()
   addCompileOptions(Compiler::MSVC, msvCSanitizers, *it);
 }
 
+void Project::addDefaultSubDirectories()
+{
+  ProjectOption buildSubDirsOption(addPrefixTo("BUILD_DEMO"), "Build demos", OFF);
+  ProjectOption buildTestsOption(addPrefixTo("BUILD_TESTS"), "Build tests", OFF);
+
+  const auto demoIt = m_options.insert(std::move(buildSubDirsOption)).first;
+  const auto testsIt = m_options.insert(std::move(buildTestsOption)).first;
+
+  addSubDirectory(Directory(m_rootDirectory.getPath() / "demos", *demoIt));
+  addSubDirectory(Directory(m_rootDirectory.getPath() / "tests", *testsIt));
+}
+
 std::optional<ProjectOptionCRef> Project::getOption(std::string_view p_optionName) const noexcept
 {
-  auto it = m_options.find(p_optionName);
+  const auto it = m_options.find(p_optionName);
   if (it != m_options.end())
   {
     return *it;
@@ -181,7 +198,7 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
   p_file.writeln("");
   p_file.writeln("project({}", m_metadata.name);
   {
-    Indent indent;
+    const Indent indent;
     p_file.writeln("VERSION {}", m_metadata.version);
     p_file.writeln("DESCRIPTION \"{}\"", m_metadata.description);
     p_file.writeln("LANGUAGES {})", join(m_metadata.languages, " "));
@@ -227,7 +244,11 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
   p_file.writeSection("Compile options");
   p_file.writeln("");
 
-  writeCompileOptions(std::move(p_file));
+  p_file = writeCompileOptions(std::move(p_file));
+  p_file.writeln("");
+
+  // The rest of the file will be written by the root directory
+  m_rootDirectory.writeToFile(std::move(p_file));
 
   return {};
 }
@@ -251,9 +272,9 @@ File Project::writeCompileOptions(File p_file) const
     {
       p_file.writeln("if({})", projectOption->get().getName());
       {
-        auto isLastOfSection
+        const auto isLastOfSection
             = [bound, projectOption](Iterator p_it) -> bool { return p_it == bound or p_it->getProjectOption() != projectOption; };
-        Indent indent;
+        const Indent indent;
         while (!isLastOfSection(current))
         {
           std::tie(p_file, current) = writeCompileOptions(std::move(p_file), current, bound, true, commonOptions);
@@ -275,7 +296,7 @@ File Project::writeCompileOptions(File p_file) const
 
   // Now we gather common compile options
 
-  MatrixSpan<bool, COMPILER_COUNT, COMPILER_COUNT> commonOptionsMatrix(commonOptions);
+  const MatrixSpan<bool, COMPILER_COUNT, COMPILER_COUNT> commonOptionsMatrix(commonOptions);
 
   for (Compiler compiler : ALL_COMPILERS)
   {
@@ -300,7 +321,7 @@ File Project::writeFindPackage(File p_file, const Package& p_package)
   {
     p_file.writeln("if({})", p_package.getProjectOption()->get().getName());
     {
-      Indent indent;
+      const Indent indent;
       p_file.writeln("find_package({}{})", p_package.getName(), p_package.getFindPackageArguments());
     }
     p_file.writeln("endif()");
@@ -316,7 +337,7 @@ File Project::writeFetchPackage(File p_file, const Package& p_package)
 {
   p_file.writeln("FetchContent_Declare({})", p_package.getName());
   {
-    Indent indent;
+    const Indent indent;
     assert(p_package.getGitRepository() and "Git repository must be specified for FetchContent_Declare");
     p_file.writeln("GIT_REPOSITORY {}", *p_package.getGitRepository());
     p_file.writeln("GIT_TAG {}", p_package.getGitTag().value_or("main"));
@@ -331,7 +352,7 @@ File Project::writeMakeAvailable(File p_file, const Package& p_package)
   {
     p_file.writeln("if({})", p_package.getProjectOption()->get().getName());
     {
-      Indent indent;
+      const Indent indent;
       p_file.writeln("FetchContent_MakeAvailable({})", p_package.getName());
     }
     p_file.writeln("endif()");

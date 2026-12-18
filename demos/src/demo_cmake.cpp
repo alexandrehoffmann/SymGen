@@ -23,7 +23,7 @@ int main()
   project.addCompileOptions(symgen::Compiler::CLANG, std::ranges::to<std::vector<std::string>>(symgen::clang::STRICT_COMPILE_FLAGS));
   project.addCompileOptions(symgen::Compiler::MSVC, std::ranges::to<std::vector<std::string>>(symgen::msvc::STRICT_COMPILE_FLAGS));
 
-  std::expected<void, symgen::Project::ProjectWriteError> res = project.writeToFile(symgen::File(symgen::FileHandle(stdout)));
+  const std::expected<void, symgen::Project::ProjectWriteError> res = project.writeToFile(symgen::File(symgen::FileHandle(stdout)));
 
   return res ? EXIT_SUCCESS : EXIT_FAILURE;
 }

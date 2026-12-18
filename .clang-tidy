@@ -6,9 +6,13 @@ Checks: >
   cppcoreguidelines-*,
   performance-*,
   portability-*,
-  readability-identifier-naming
+  readability-identifier-naming,
+  misc-const-correctness,
+  readability-make-member-function-const
 
 WarningsAsErrors: '*'
 
 CheckOptions:
   readability-identifier-naming.ParameterPrefix: 'p_'
+  readability-operators-representation.BinaryOperators: 'and;or'
+  readability-operators-representation.OverloadedOperators: 'not'

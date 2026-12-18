@@ -128,6 +128,7 @@ add_library(SymGen)
 
 target_sources(SymGen PRIVATE
 	src/SymGen/CompileOption.cpp
+	src/SymGen/Directory.cpp
 	src/SymGen/Package.cpp
 	src/SymGen/Project.cpp
 	src/SymGen/ProjectOption.cpp

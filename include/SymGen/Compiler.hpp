@@ -1,6 +1,8 @@
 #ifndef SYMGEN_COMPILER_HPP
 #define SYMGEN_COMPILER_HPP
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
 
@@ -17,6 +19,9 @@ enum class Compiler : uint8_t
   MSVC,
 };
 
+constexpr std::array ALL_COMPILERS{ Compiler::GCC, Compiler::CLANG, Compiler::MSVC };
+constexpr size_t COMPILER_COUNT = ALL_COMPILERS.size();
+
 } // namespace symgen
 
 template <>
@@ -24,14 +29,14 @@ struct std::formatter<symgen::Compiler, char>
 {
   template <class ParseContext>
   // cppcheck-suppress functionStatic
-  ParseContext::iterator parse(ParseContext& p_ctx) noexcept
+  constexpr ParseContext::iterator parse(ParseContext& p_ctx) noexcept
   {
     return p_ctx.begin();
   }
 
   template <typename FormatContext>
   // cppcheck-suppress functionStatic
-  FormatContext::iterator format(symgen::Compiler p_compiler, FormatContext& p_ctx) const noexcept
+  constexpr FormatContext::iterator format(symgen::Compiler p_compiler, FormatContext& p_ctx) const
   {
     switch (p_compiler)
     {

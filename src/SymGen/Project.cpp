@@ -15,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include <SymGen/CompileOption.hpp>
@@ -23,6 +24,7 @@
 #include <SymGen/File/File.hpp>
 #include <SymGen/File/Indent.hpp>
 #include <SymGen/Misc/JoinView.hpp>
+#include <SymGen/Misc/MatrixSpan.hpp>
 #include <SymGen/OnOff.hpp>
 #include <SymGen/Package.hpp>
 #include <SymGen/ProjectOption.hpp>
@@ -134,20 +136,14 @@ void Project::addDefaultPackages()
 
 void Project::addDefaultCompileOptions()
 {
-  const std::array<std::string, 2> clangGcc{ "-Wall", "-Wextra" };
-  const std::array<std::string, 1> msvc{ "/W4" };
-
-  addCompileOptions(std::array{ Compiler::GCC, Compiler::CLANG }, clangGcc);
-  addCompileOptions(Compiler::MSVC, msvc);
-
-  const std::array<std::string, 1> sanitizers{ "-fsanitize=address,undefined,memory" };
+  const std::array<std::string, 2> clangGccSanitizers{ "-fsanitize=address,undefined", "-fno-omit-frame-pointer" };
   const std::array<std::string, 1> msvCSanitizers{ "/fsanitize=address" };
 
   ProjectOption enableSanitizersOption(addPrefixTo("ENABLE_SANITIZERS"), "Enable sanitizers", OFF);
 
   const auto it = m_options.insert(std::move(enableSanitizersOption)).first;
 
-  addCompileOptions(std::array{ Compiler::GCC, Compiler::CLANG }, sanitizers, *it);
+  addCompileOptions(std::array{ Compiler::GCC, Compiler::CLANG }, clangGccSanitizers, *it);
   addCompileOptions(Compiler::MSVC, msvCSanitizers, *it);
 }
 
@@ -187,7 +183,7 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
   {
     Indent indent;
     p_file.writeln("VERSION {}", m_metadata.version);
-    p_file.writeln("DESCRIPTION {}", m_metadata.description);
+    p_file.writeln("DESCRIPTION \"{}\"", m_metadata.description);
     p_file.writeln("LANGUAGES {})", join(m_metadata.languages, " "));
   }
 
@@ -196,10 +192,10 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
   p_file.writeln("");
 
   const std::size_t nameAlignLen
-      = std::ranges::max(m_options | std::views::transform([](const ProjectOption& option) { return option.getName().size(); }));
+      = std::ranges::max(m_options | std::views::transform([](const ProjectOption& p_option) { return p_option.getName().size(); }));
 
   const std::size_t descAlignLen
-      = std::ranges::max(m_options | std::views::transform([](const ProjectOption& option) { return option.getDescription().size(); }));
+      = std::ranges::max(m_options | std::views::transform([](const ProjectOption& p_option) { return p_option.getDescription().size(); }));
 
   for (const ProjectOption& option : m_options)
   {
@@ -215,46 +211,90 @@ auto Project::writeToFile(File p_file) const -> std::expected<void, ProjectWrite
 
   for (const Package& package : m_packages | std::views::filter(std::not_fn(packageWithGit)))
   {
-    writeFindPackage(p_file, package);
+    p_file = writeFindPackage(std::move(p_file), package);
   }
   for (const Package& package : m_packages | std::views::filter(packageWithGit))
   {
-    writeFetchPackage(p_file, package);
+    p_file = writeFetchPackage(std::move(p_file), package);
   }
 
   for (const Package& package : m_packages | std::views::filter(packageWithGit))
   {
-    writeMakeAvailable(p_file, package);
+    p_file = writeMakeAvailable(std::move(p_file), package);
   }
 
   p_file.writeln("");
-  p_file.writeSection("Clang and GCC Compile options");
+  p_file.writeSection("Compile options");
   p_file.writeln("");
 
-  auto clangAndGccCompileOptions
-      = m_compileOptions
-        | std::views::filter([](const CompileOption& option) { return option.isEnabledFor(std::array{ Compiler::GCC, Compiler::CLANG }); });
-  auto clangOnlyCompileOptions
-      = m_compileOptions | std::views::filter([](const CompileOption& option) { return option.isOnlyEnabledFor(Compiler::CLANG); });
-  auto gccOnlyCompileOptions
-      = m_compileOptions | std::views::filter([](const CompileOption& option) { return option.isOnlyEnabledFor(Compiler::GCC); });
-  auto msvcOnlyCompileOptions
-      = m_compileOptions | std::views::filter([](const CompileOption& option) { return option.isOnlyEnabledFor(Compiler::MSVC); });
-
-  writeCompileOption(p_file, "CLANG_AND_GCC", clangAndGccCompileOptions);
-  writeCompileOption(p_file, "CLANG", clangOnlyCompileOptions);
-  writeCompileOption(p_file, "GCC", gccOnlyCompileOptions);
-
-  p_file.writeln("");
-  p_file.writeSection("MSVC Compile options");
-  p_file.writeln("");
-
-  writeCompileOption(p_file, "MSVC", msvcOnlyCompileOptions);
+  writeCompileOptions(std::move(p_file));
 
   return {};
 }
 
-void Project::writeFindPackage(File& p_file, const Package& p_package)
+File Project::writeCompileOptions(File p_file) const
+{
+  using Iterator = std::flat_set<CompileOption, CompileOptionLess>::const_iterator;
+
+  Iterator current = std::ranges::begin(m_compileOptions);
+  const Iterator bound = std::ranges::end(m_compileOptions);
+
+  // First we write all compile options for all our compilers, gathering options that are common across compilers.
+  // A matrix of common options is maintained to track which compilers share the same compile options.
+
+  std::array<bool, COMPILER_COUNT * COMPILER_COUNT> commonOptions{};
+
+  while (current != bound)
+  {
+    const std::optional<ProjectOptionCRef> projectOption = current->getProjectOption();
+    if (projectOption)
+    {
+      p_file.writeln("if({})", projectOption->get().getName());
+      {
+        auto isLastOfSection
+            = [bound, projectOption](Iterator p_it) -> bool { return p_it == bound or p_it->getProjectOption() != projectOption; };
+        Indent indent;
+        while (!isLastOfSection(current))
+        {
+          std::tie(p_file, current) = writeCompileOptions(std::move(p_file), current, bound, true, commonOptions);
+          if (!isLastOfSection(current))
+          {
+            p_file.writeln("");
+          }
+        }
+      }
+      p_file.writeln("endif()");
+      p_file.writeln("");
+    }
+    else
+    {
+      std::tie(p_file, current) = writeCompileOptions(std::move(p_file), current, bound, false, commonOptions);
+      p_file.writeln("");
+    }
+  }
+
+  // Now we gather common compile options
+
+  MatrixSpan<bool, COMPILER_COUNT, COMPILER_COUNT> commonOptionsMatrix(commonOptions);
+
+  for (Compiler compiler : ALL_COMPILERS)
+  {
+    const auto hasCommonOptionsWithCompiler = [compiler, commonOptionsMatrix](Compiler p_other) -> bool
+    { return commonOptionsMatrix[static_cast<size_t>(compiler), static_cast<size_t>(p_other)]; };
+
+    auto commonWith = ALL_COMPILERS | std::views::filter(hasCommonOptionsWithCompiler);
+
+    if (std::ranges::distance(commonWith) > 1)
+    {
+      p_file.writeln("list(list(APPEND {}{}{}_COMPILE_OPTIONS ${{{}{}{}_COMPILE_OPTIONS}}$)", m_cmakePrefix.value_or(""),
+                     m_cmakePrefix ? "_" : "", compiler, m_cmakePrefix.value_or(""), m_cmakePrefix ? "_" : "", join(commonWith, "_AND_"));
+    }
+  }
+
+  return p_file;
+}
+
+File Project::writeFindPackage(File p_file, const Package& p_package)
 {
   if (p_package.getProjectOption())
   {
@@ -269,21 +309,23 @@ void Project::writeFindPackage(File& p_file, const Package& p_package)
   {
     p_file.writeln("find_package({}{})", p_package.getName(), p_package.getFindPackageArguments());
   }
+  return p_file;
 }
 
-void Project::writeFetchPackage(File& p_file, const Package& p_package)
+File Project::writeFetchPackage(File p_file, const Package& p_package)
 {
   p_file.writeln("FetchContent_Declare({})", p_package.getName());
   {
     Indent indent;
-    assert(p_package.getGitRepository() && "Git repository must be specified for FetchContent_Declare");
+    assert(p_package.getGitRepository() and "Git repository must be specified for FetchContent_Declare");
     p_file.writeln("GIT_REPOSITORY {}", *p_package.getGitRepository());
     p_file.writeln("GIT_TAG {}", p_package.getGitTag().value_or("main"));
     p_file.writeln("FIND_PACKAGE_ARGS {}", p_package.getFindPackageArguments());
   }
+  return p_file;
 }
 
-void Project::writeMakeAvailable(File& p_file, const Package& p_package)
+File Project::writeMakeAvailable(File p_file, const Package& p_package)
 {
   if (p_package.getProjectOption())
   {
@@ -298,6 +340,7 @@ void Project::writeMakeAvailable(File& p_file, const Package& p_package)
   {
     p_file.writeln("FetchContent_MakeAvailable({})", p_package.getName());
   }
+  return p_file;
 }
 
 } // namespace symgen

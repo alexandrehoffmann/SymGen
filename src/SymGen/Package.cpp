@@ -1,3 +1,4 @@
+#include "SymGen/Misc/JoinView.hpp"
 #include <SymGen/Package.hpp>
 
 #include <algorithm>
@@ -72,7 +73,7 @@ std::string Package::getFindPackageArguments() const
   {
     it = std::format_to(it, " {} EXACT", *m_metadata.exactVersion);
   }
-  else if (m_metadata.minVersion && m_metadata.maxVersion)
+  else if (m_metadata.minVersion and m_metadata.maxVersion)
   {
     it = std::format_to(it, " {}...{}", m_metadata.minVersion.value_or(""), *m_metadata.maxVersion);
   }
@@ -89,24 +90,20 @@ std::string Package::getFindPackageArguments() const
   {
     it = std::format_to(it, " QUIET");
   }
+
   constexpr auto requiredFilter = [](const Component& p_component) -> bool { return p_component.isRequired; };
   constexpr auto optionalFilter = std::not_fn(requiredFilter);
+  constexpr auto nameProjection = [](const Component& p_component) -> std::string_view { return p_component.name; };
 
   if (std::ranges::any_of(m_metadata.components, requiredFilter))
   {
-    it = std::format_to(it, " COMPONENTS");
-    for (const auto& requiredComponent : m_metadata.components | std::views::filter(requiredFilter))
-    {
-      it = std::format_to(it, " {}", requiredComponent.name);
-    }
+    it = std::format_to(it, " COMPONENTS {}",
+                        join(m_metadata.components | std::views::filter(requiredFilter) | std::views::transform(nameProjection), " "));
   }
   if (std::ranges::any_of(m_metadata.components, optionalFilter))
   {
-    it = std::format_to(it, " OPTIONAL_COMPONENTS");
-    for (const auto& optionalComponent : m_metadata.components | std::views::filter(optionalFilter))
-    {
-      it = std::format_to(it, " {}", optionalComponent.name);
-    }
+    it = std::format_to(it, " OPTIONAL_COMPONENTS {}",
+                        join(m_metadata.components | std::views::filter(optionalFilter) | std::views::transform(nameProjection), " "));
   }
 
   return findPackageArguments;

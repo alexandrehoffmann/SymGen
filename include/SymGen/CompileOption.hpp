@@ -1,8 +1,8 @@
 #ifndef SYMGEN_COMPILE_OPTION_HPP
 #define SYMGEN_COMPILE_OPTION_HPP
 
-#include <cassert>
-#include <flat_set>
+#include <array>
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <string>
@@ -66,19 +66,19 @@ public:
    * @brief Enables this compile option for the specified compiler.
    * @param p_compiler The compiler for which to enable this option.
    */
-  void enableFor(Compiler p_compiler) noexcept { m_compilers.insert(p_compiler); }
+  void enableFor(Compiler p_compiler) noexcept { m_isEnabledFor.at(static_cast<size_t>(p_compiler)) = true; }
 
   /**
    * @brief Enables this compile option for the specified compilers.
    * @param p_compilers The compilers for which to enable this option.
    */
-  void enableFor(std::span<const Compiler> p_compilers) noexcept { m_compilers.insert(p_compilers.begin(), p_compilers.end()); }
+  void enableFor(std::span<const Compiler> p_compilers) noexcept;
 
   /**
    * @brief Disables this compile option for the specified compiler.
    * @param p_compiler The compiler for which to disable this option.
    */
-  void disableFor(Compiler p_compiler) noexcept { m_compilers.erase(p_compiler); }
+  void disableFor(Compiler p_compiler) noexcept { m_isEnabledFor.at(static_cast<size_t>(p_compiler)) = false; }
 
   /**
    * @brief Disables this compile option for the specified compilers.
@@ -89,33 +89,40 @@ public:
   /**
    * @brief Checks if this compile option is enabled for the specified compiler.
    * @param p_compiler The compiler to check.
-   * @return True if the option is enabled for the compiler, false otherwise.
+   * @return True if this option is enabled for the specified compiler, false otherwise.
    */
-  bool isEnabledFor(Compiler p_compiler) const noexcept { return m_compilers.contains(p_compiler); }
+  bool isEnabledFor(Compiler p_compiler) const noexcept { return m_isEnabledFor.at(static_cast<size_t>(p_compiler)); }
 
   /**
-   * @brief Checks if this compile option is only enabled for the specified compiler.
-   * @param p_compiler The compiler to check.
-   * @return True if the option is only enabled for the specified compiler, false otherwise.
+   * @brief Cheks if both compile options are enabled for the exact same compilers.
+   * @param p_lhs The left-hand side compile option.
+   * @param p_rhs The right-hand side compile option.
+   * @return True if both compilers are enable for for the exact same compilers.
    */
-  bool isOnlyEnabledFor(Compiler p_compiler) const noexcept { return m_compilers.contains(p_compiler) and m_compilers.size() == 1; }
+  friend bool areEnabledForSameCompilers(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept;
 
   /**
-   * @brief Checks if this compile option is enabled for all specified compilers.
-   * @param p_compilers The compilers to check.
-   * @return True if the option is enabled for all compilers, false otherwise.
+   * @brief Compares two compile options for equality.
+   * @param p_lhs The left-hand side compile option.
+   * @param p_rhs The right-hand side compile option.
+   * @return True if the compile options are equal, false otherwise.
    */
-  bool isEnabledFor(std::span<const Compiler> p_compilers) const noexcept;
+  friend bool operator==(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept;
+
+  /**
+   * @brief Compares two compile options for ordering.
+   * @param p_lhs The left-hand side compile option.
+   * @param p_rhs The right-hand side compile option.
+   * @note The ordering is determined by comparing the compiler support array, the associated project option, and the name, in that order.
+   * @return True if the left-hand side is less than the right-hand side, false otherwise.
+   */
+  friend bool operator<(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept;
 
 private:
   std::string m_name;
-  std::flat_set<Compiler> m_compilers;
+  std::array<bool, COMPILER_COUNT> m_isEnabledFor{};
   std::optional<ProjectOptionCRef> m_projectOption = std::nullopt;
 };
-
-bool operator==(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept;
-
-bool operator<(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept;
 
 } // namespace symgen
 

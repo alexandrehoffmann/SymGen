@@ -75,7 +75,7 @@ public:
    * @param p_sectionName The name of the section.
    * @param commentChar The character used for comments.
    */
-  void writeSection(std::string_view p_sectionName, char commentChar = DEFAULT_COMMENT_CHAR);
+  void writeSection(std::string_view p_sectionName, char p_commentChar = DEFAULT_COMMENT_CHAR);
 
   /**
    * @brief Writes a formatted line to the file.

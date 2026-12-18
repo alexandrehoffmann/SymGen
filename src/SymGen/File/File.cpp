@@ -39,17 +39,17 @@ bool File::open(const std::filesystem::path& p_path, Mode p_mode) noexcept
   return isOpen();
 }
 
-void File::writeSection(std::string_view p_sectionName, char commentChar)
+void File::writeSection(std::string_view p_sectionName, char p_commentChar)
 {
   // We intentionally discard indent
   constexpr int WIDTH = DEFAULT_SECTION_HEADER_LENGTH - DEFAULT_SECTION_LEFT_LENGTH - DEFAULT_SECTION_RIGHT_LENGTH;
   static_assert(WIDTH > 0);
 
-  const auto line = std::views::repeat(commentChar, DEFAULT_SECTION_HEADER_LENGTH);
+  const auto line = std::views::repeat(p_commentChar, DEFAULT_SECTION_HEADER_LENGTH);
 
   std::println(m_handle.get(), "{:s}", line);
-  std::println(m_handle.get(), "{:s}{:^{}}{:s}", std::views::repeat(commentChar, DEFAULT_SECTION_LEFT_LENGTH), p_sectionName, WIDTH,
-               std::views::repeat(commentChar, DEFAULT_SECTION_RIGHT_LENGTH));
+  std::println(m_handle.get(), "{:s}{:^{}}{:s}", std::views::repeat(p_commentChar, DEFAULT_SECTION_LEFT_LENGTH), p_sectionName, WIDTH,
+               std::views::repeat(p_commentChar, DEFAULT_SECTION_RIGHT_LENGTH));
   std::println(m_handle.get(), "{:s}", line);
 }
 

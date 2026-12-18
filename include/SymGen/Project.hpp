@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <filesystem>
@@ -15,13 +16,14 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include <SymGen/CompileOption.hpp>
 #include <SymGen/CompileOptionLess.hpp>
 #include <SymGen/Compiler.hpp>
 #include <SymGen/File/File.hpp>
+#include <SymGen/File/Indent.hpp>
 #include <SymGen/Language.hpp>
+#include <SymGen/Misc/MatrixSpan.hpp>
 #include <SymGen/OnOff.hpp>
 #include <SymGen/Package.hpp>
 #include <SymGen/PackageLess.hpp>
@@ -45,10 +47,10 @@ public:
    */
   struct Metadata
   {
-    std::string name;                // cppcheck-suppress unusedStructMember ; false positive
-    std::string version;             // cppcheck-suppress unusedStructMember ; false positive
-    std::string description;         // cppcheck-suppress unusedStructMember ; false positive
-    std::vector<Language> languages; // cppcheck-suppress unusedStructMember ; false positive
+    std::string name;                  // cppcheck-suppress unusedStructMember ; false positive
+    std::string version;               // cppcheck-suppress unusedStructMember ; false positive
+    std::string description;           // cppcheck-suppress unusedStructMember ; false positive
+    std::flat_set<Language> languages; // cppcheck-suppress unusedStructMember ; false positive
   };
 
   /**
@@ -81,7 +83,7 @@ public:
    * @brief Adds a programming language to the project.
    * @param p_language The programming language to add.
    */
-  void addLanguage(Language p_language) noexcept { m_metadata.languages.push_back(p_language); }
+  void addLanguage(Language p_language) noexcept { m_metadata.languages.insert(p_language); }
 
   /**
    * @brief Adds a project option to the project.
@@ -181,19 +183,18 @@ private:
 
   void addDefaultCompileOptions();
 
-  static void writeFindPackage(File& p_file, const Package& p_package);
-
-  static void writeFetchPackage(File& p_file, const Package& p_package);
-
-  static void writeMakeAvailable(File& p_file, const Package& p_package);
-
-  template <std::ranges::input_range CompileOptions>
-    requires(std::same_as<std::ranges::range_value_t<CompileOptions>, CompileOption>)
-  void writeCompileOption(File& p_file, std::string_view p_label, CompileOptions& p_compileOptions) const;
+  File writeCompileOptions(File p_file) const;
 
   template <std::input_iterator Iterator, std::sentinel_for<Iterator> Sentinel>
     requires(std::same_as<std::iter_value_t<Iterator>, CompileOption>)
-  static Iterator writeCompileOption(File& p_file, Iterator p_first, Sentinel p_bound);
+  std::pair<File, Iterator> writeCompileOptions(File p_file, Iterator p_first, Sentinel p_bound, bool p_isAmendment,
+                                                MatrixSpan<bool, COMPILER_COUNT, COMPILER_COUNT> p_commonOptions) const;
+
+  static File writeFindPackage(File p_file, const Package& p_package);
+
+  static File writeFetchPackage(File p_file, const Package& p_package);
+
+  static File writeMakeAvailable(File p_file, const Package& p_package);
 
   std::string addPrefixTo(std::string_view p_varName) const;
 
@@ -204,8 +205,47 @@ private:
   std::flat_set<CompileOption, CompileOptionLess> m_compileOptions;
 };
 
-} // namespace symgen
+template <std::input_iterator Iterator, std::sentinel_for<Iterator> Sentinel>
+  requires(std::same_as<std::iter_value_t<Iterator>, CompileOption>)
+std::pair<File, Iterator> Project::writeCompileOptions(File p_file, Iterator p_first, Sentinel p_bound, bool p_isAmendment,
+                                                       MatrixSpan<bool, COMPILER_COUNT, COMPILER_COUNT> p_commonOptions) const
+{
+  const auto isLast = [p_first, p_bound](Iterator p_it) -> bool
+  { return p_it == p_bound or p_it->getProjectOption() != p_first->getProjectOption() or not areEnabledForSameCompilers(*p_it, *p_first); };
 
-#include <SymGen/Project_impl.hpp>
+  const auto isEnabledForFirst = [p_first](Compiler p_compiler) -> bool { return p_first->isEnabledFor(p_compiler); };
+
+  auto compilerList = ALL_COMPILERS | std::views::filter(isEnabledForFirst);
+
+  for (Compiler compiler : compilerList)
+  {
+    p_commonOptions[static_cast<size_t>(compilerList.front()), static_cast<size_t>(compiler)] = true;
+    p_commonOptions[static_cast<size_t>(compiler), static_cast<size_t>(compilerList.front())] = true;
+  }
+
+  Iterator current = p_first;
+
+  if (p_isAmendment)
+  {
+    p_file.writeln("list(APPEND {}{}{}_COMPILE_OPTIONS", m_cmakePrefix.value_or(""), m_cmakePrefix ? "_" : "", join(compilerList, "_AND_"));
+  }
+  else
+  {
+    p_file.writeln("set({}{}{}_COMPILE_OPTIONS", m_cmakePrefix.value_or(""), m_cmakePrefix ? "_" : "", join(compilerList, "_AND_"));
+  }
+
+  while (not isLast(current))
+  {
+    Indent indent;
+
+    Iterator next = std::ranges::next(current);
+    p_file.writeln("{}{}", current->getName(), isLast(next) ? ")" : "");
+    current = std::move(next);
+  }
+
+  return std::pair(std::move(p_file), std::move(current));
+}
+
+} // namespace symgen
 
 #endif // SYMGEN_PROJECT_HPP

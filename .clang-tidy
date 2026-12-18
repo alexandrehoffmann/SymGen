@@ -6,5 +6,9 @@ Checks: >
   cppcoreguidelines-*,
   performance-*,
   portability-*,
+  readability-identifier-naming
+
 WarningsAsErrors: '*'
 
+CheckOptions:
+  readability-identifier-naming.ParameterPrefix: 'p_'

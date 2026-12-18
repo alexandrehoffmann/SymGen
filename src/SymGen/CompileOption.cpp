@@ -14,53 +14,65 @@ namespace symgen
 
 CompileOption::CompileOption(std::string_view p_name, Compiler p_compiler) noexcept
     : m_name(p_name)
-    , m_compilers{ p_compiler }
 {
+  std::ranges::fill(m_isEnabledFor, false);
+  enableFor(p_compiler);
 }
 
 CompileOption::CompileOption(std::string_view p_name, std::span<const Compiler> p_compilers) noexcept
     : m_name(p_name)
-    , m_compilers(p_compilers.begin(), p_compilers.end())
 {
+  std::ranges::fill(m_isEnabledFor, false);
+  enableFor(p_compilers);
 }
 
 CompileOption::CompileOption(std::string_view p_name, Compiler p_compiler, const ProjectOption& p_projectOption) noexcept
     : m_name(p_name)
-    , m_compilers{ p_compiler }
     , m_projectOption(ProjectOptionCRef(p_projectOption))
 {
+  std::ranges::fill(m_isEnabledFor, false);
+  enableFor(p_compiler);
 }
 
 CompileOption::CompileOption(std::string_view p_name, std::span<const Compiler> p_compilers, const ProjectOption& p_projectOption) noexcept
     : m_name(p_name)
-    , m_compilers(p_compilers.begin(), p_compilers.end())
     , m_projectOption(ProjectOptionCRef(p_projectOption))
 {
+  std::ranges::fill(m_isEnabledFor, false);
+  enableFor(p_compilers);
+}
+
+void CompileOption::enableFor(std::span<const Compiler> p_compilers) noexcept
+{
+  for (const Compiler& compiler : p_compilers)
+  {
+    enableFor(compiler);
+  }
 }
 
 void CompileOption::disableFor(std::span<const Compiler> p_compilers) noexcept
 {
   for (const Compiler& compiler : p_compilers)
   {
-    m_compilers.erase(compiler);
+    disableFor(compiler);
   }
 }
 
-bool CompileOption::isEnabledFor(std::span<const Compiler> p_compilers) const noexcept
+bool areEnabledForSameCompilers(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept
 {
-  return std::ranges::all_of(p_compilers, [this](Compiler p_compiler) -> bool { return isEnabledFor(p_compiler); });
+  return p_lhs.m_isEnabledFor == p_rhs.m_isEnabledFor;
 }
 
 bool operator==(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept
 {
-  return std::forward_as_tuple(p_lhs.getProjectOption(), p_lhs.getName())
-         == std::forward_as_tuple(p_rhs.getProjectOption(), p_rhs.getName());
+  return std::tie(p_lhs.m_projectOption, p_lhs.m_isEnabledFor, p_lhs.m_name)
+         == std::tie(p_rhs.m_projectOption, p_rhs.m_isEnabledFor, p_rhs.m_name);
 }
 
 bool operator<(const CompileOption& p_lhs, const CompileOption& p_rhs) noexcept
 {
-  return std::forward_as_tuple(p_lhs.getProjectOption(), p_lhs.getName())
-         < std::forward_as_tuple(p_rhs.getProjectOption(), p_rhs.getName());
+  return std::tie(p_lhs.m_projectOption, p_lhs.m_isEnabledFor, p_lhs.m_name)
+         < std::tie(p_rhs.m_projectOption, p_rhs.m_isEnabledFor, p_rhs.m_name);
 }
 
 } // namespace symgen

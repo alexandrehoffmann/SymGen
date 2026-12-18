@@ -20,14 +20,14 @@ public:
    * @brief Construct an executable target with the given name.
    * @param p_name The name of the executable target.
    */
-  explicit Executable(std::string_view p_name) noexcept;
+  explicit Executable(std::string p_name) noexcept;
 
   /**
    * @brief Construct an executable target with the given name and project option.
    * @param p_name The name of the executable target.
    * @param p_projectOption The project option to use.
    */
-  Executable(std::string_view p_name, const ProjectOption& p_projectOption) noexcept;
+  Executable(std::string p_name, const ProjectOption& p_projectOption) noexcept;
 
   /**
    * @brief Declare a file for the executable target.

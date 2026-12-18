@@ -24,14 +24,14 @@ public:
    * @brief Construct an Interface target with the given name.
    * @param p_name The name of the interface target.
    */
-  explicit Interface(std::string_view p_name) noexcept;
+  explicit Interface(std::string p_name) noexcept;
 
   /**
    * @brief Construct an Interface target with the given name and project option.
    * @param p_name The name of the interface target.
    * @param p_projectOption The project option associated with the interface target.
    */
-  Interface(std::string_view p_name, const ProjectOption& p_projectOption) noexcept;
+  Interface(std::string p_name, const ProjectOption& p_projectOption) noexcept;
 
   /**
    * @brief Add a dependency to the interface target.

@@ -25,14 +25,14 @@ public:
    * @param p_name The compile option string.
    * @param p_compiler The associated compiler.
    */
-  CompileOption(std::string_view p_name, Compiler p_compiler) noexcept;
+  CompileOption(std::string p_name, Compiler p_compiler) noexcept;
 
   /**
    * @brief Constructs a compile option with the given compile option string and associated compilers.
    * @param p_name The compile option string.
    * @param p_compilers The associated compilers.
    */
-  CompileOption(std::string_view p_name, std::span<const Compiler> p_compilers) noexcept;
+  CompileOption(std::string p_name, std::span<const Compiler> p_compilers) noexcept;
 
   /**
    * @brief Constructs a compile option with the given compile option string, associated compiler, and associated project option.
@@ -40,7 +40,7 @@ public:
    * @param p_compiler The associated compiler.
    * @param p_projectOption The associated project option.
    */
-  CompileOption(std::string_view p_name, Compiler p_compiler, const ProjectOption& p_projectOption) noexcept;
+  CompileOption(std::string p_name, Compiler p_compiler, const ProjectOption& p_projectOption) noexcept;
 
   /**
    * @brief Constructs a compile option with the given compile option string, associated compilers, and associated project option.
@@ -48,7 +48,7 @@ public:
    * @param p_compilers The associated compilers.
    * @param p_projectOption The associated project option.
    */
-  CompileOption(std::string_view p_name, std::span<const Compiler> p_compilers, const ProjectOption& p_projectOption) noexcept;
+  CompileOption(std::string p_name, std::span<const Compiler> p_compilers, const ProjectOption& p_projectOption) noexcept;
 
   /**
    * @brief Gets the compile option name.

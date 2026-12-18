@@ -22,7 +22,7 @@ public:
    * @param p_description The description of the project option.
    * @param p_defaultValue The default value of the project option (default is OFF).
    */
-  ProjectOption(std::string_view p_name, std::string_view p_description, int p_defaultValue = OFF) noexcept;
+  ProjectOption(std::string p_name, std::string p_description, int p_defaultValue = OFF) noexcept;
   /**
    * @brief Returns the name of the project option.
    * @return The name of the project option.

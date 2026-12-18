@@ -11,13 +11,13 @@
 namespace symgen
 {
 
-Interface::Interface(std::string_view p_name) noexcept
-    : AbstractTarget(p_name)
+Interface::Interface(std::string p_name) noexcept
+    : AbstractTarget(std::move(p_name))
 {
 }
 
-Interface::Interface(std::string_view p_name, const ProjectOption& p_projectOption) noexcept
-    : AbstractTarget(p_name, p_projectOption)
+Interface::Interface(std::string p_name, const ProjectOption& p_projectOption) noexcept
+    : AbstractTarget(std::move(p_name), p_projectOption)
 {
 }
 

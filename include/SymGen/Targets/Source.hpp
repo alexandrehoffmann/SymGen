@@ -20,14 +20,14 @@ public:
    * @brief Construct a new Source object with a name.
    * @param p_name The name of the source.
    */
-  explicit Source(std::string_view p_name) noexcept;
+  explicit Source(std::string p_name) noexcept;
 
   /**
    * @brief Construct a new Source object with a name and project option.
    * @param p_name The name of the source.
    * @param p_projectOption The project option associated with the source.
    */
-  Source(std::string_view p_name, const ProjectOption& p_projectOption) noexcept;
+  Source(std::string p_name, const ProjectOption& p_projectOption) noexcept;
 
   /**
    * @brief Get the name of the source.

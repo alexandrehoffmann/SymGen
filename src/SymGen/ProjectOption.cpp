@@ -1,15 +1,16 @@
 #include <SymGen/ProjectOption.hpp>
 
-#include <string_view>
+#include <string>
 #include <tuple>
+#include <utility>
 
 namespace symgen
 {
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-ProjectOption::ProjectOption(std::string_view p_name, std::string_view p_description, int p_defaultValue) noexcept
-    : m_name(p_name)
-    , m_description(p_description)
+ProjectOption::ProjectOption(std::string p_name, std::string p_description, int p_defaultValue) noexcept
+    : m_name(std::move(p_name))
+    , m_description(std::move(p_description))
     , m_defaultValue(p_defaultValue)
 {
 }

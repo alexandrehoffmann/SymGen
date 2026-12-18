@@ -71,14 +71,14 @@ public:
    * @param p_metadata The metadata of the project.
    * @param p_cmakePrefix The CMake prefix to use for all variables.
    */
-  Project(const Metadata& p_metadata, std::string_view p_cmakePrefix);
+  Project(const Metadata& p_metadata, std::string p_cmakePrefix);
 
   /**
    * @brief Constructs a new Project object with the given metadata and CMake prefix.
    * @param p_metadata The metadata of the project.
    * @param p_cmakePrefix The CMake prefix to use for all variables.
    */
-  Project(Metadata&& p_metadata, std::string_view p_cmakePrefix);
+  Project(Metadata&& p_metadata, std::string p_cmakePrefix);
 
   /**
    * @brief Adds a programming language to the project.

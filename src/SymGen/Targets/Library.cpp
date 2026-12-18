@@ -9,14 +9,14 @@
 namespace symgen
 {
 
-Library::Library(std::string_view p_name, Type p_type) noexcept
-    : AbstractTargetWithSources(p_name)
+Library::Library(std::string p_name, Type p_type) noexcept
+    : AbstractTargetWithSources(std::move(p_name))
     , m_type(p_type)
 {
 }
 
-Library::Library(std::string_view p_name, const ProjectOption& p_projectOption, Type p_type) noexcept
-    : AbstractTargetWithSources(p_name, p_projectOption)
+Library::Library(std::string p_name, const ProjectOption& p_projectOption, Type p_type) noexcept
+    : AbstractTargetWithSources(std::move(p_name), p_projectOption)
     , m_type(p_type)
 {
 }

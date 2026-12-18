@@ -27,9 +27,9 @@ public:
    * @brief Constructs an AbstractTarget with the given name.
    * @param p_name The name of the target.
    */
-  explicit AbstractTarget(std::string_view p_name) noexcept;
+  explicit AbstractTarget(std::string p_name) noexcept;
 
-  AbstractTarget(std::string_view p_name, const ProjectOption& p_projectOption) noexcept;
+  AbstractTarget(std::string p_name, const ProjectOption& p_projectOption) noexcept;
 
   virtual ~AbstractTarget() noexcept = default;
 

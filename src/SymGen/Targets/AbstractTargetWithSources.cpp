@@ -11,13 +11,13 @@
 namespace symgen
 {
 
-AbstractTargetWithSources::AbstractTargetWithSources(std::string_view p_name) noexcept
-    : AbstractTarget(p_name)
+AbstractTargetWithSources::AbstractTargetWithSources(std::string p_name) noexcept
+    : AbstractTarget(std::move(p_name))
 {
 }
 
-AbstractTargetWithSources::AbstractTargetWithSources(std::string_view p_name, const ProjectOption& p_projectOption) noexcept
-    : AbstractTarget(p_name, p_projectOption)
+AbstractTargetWithSources::AbstractTargetWithSources(std::string p_name, const ProjectOption& p_projectOption) noexcept
+    : AbstractTarget(std::move(p_name), p_projectOption)
 {
 }
 

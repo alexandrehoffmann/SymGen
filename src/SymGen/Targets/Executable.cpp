@@ -9,13 +9,13 @@
 namespace symgen
 {
 
-Executable::Executable(std::string_view p_name) noexcept
-    : AbstractTargetWithSources(p_name)
+Executable::Executable(std::string p_name) noexcept
+    : AbstractTargetWithSources(std::move(p_name))
 {
 }
 
-Executable::Executable(std::string_view p_name, const ProjectOption& p_projectOption) noexcept
-    : AbstractTargetWithSources(p_name, p_projectOption)
+Executable::Executable(std::string p_name, const ProjectOption& p_projectOption) noexcept
+    : AbstractTargetWithSources(std::move(p_name), p_projectOption)
 {
 }
 

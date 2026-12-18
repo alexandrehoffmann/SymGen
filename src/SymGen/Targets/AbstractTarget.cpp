@@ -8,13 +8,13 @@
 namespace symgen
 {
 
-AbstractTarget::AbstractTarget(std::string_view p_name) noexcept
-    : m_name(p_name)
+AbstractTarget::AbstractTarget(std::string p_name) noexcept
+    : m_name(std::move(p_name))
 {
 }
 
-AbstractTarget::AbstractTarget(std::string_view p_name, const ProjectOption& p_projectOption) noexcept
-    : m_name(p_name)
+AbstractTarget::AbstractTarget(std::string p_name, const ProjectOption& p_projectOption) noexcept
+    : m_name(std::move(p_name))
     , m_projectOption(p_projectOption)
 {
 }

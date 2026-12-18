@@ -25,14 +25,14 @@ public:
    * @brief Construct a new AbstractTargetWithSources object with a name.
    * @param p_name The name of the target.
    */
-  explicit AbstractTargetWithSources(std::string_view p_name) noexcept;
+  explicit AbstractTargetWithSources(std::string p_name) noexcept;
 
   /**
    * @brief Construct a new AbstractTargetWithSources object with a name and project option.
    * @param p_name The name of the target.
    * @param p_projectOption The project option associated with the target.
    */
-  AbstractTargetWithSources(std::string_view p_name, const ProjectOption& p_projectOption) noexcept;
+  AbstractTargetWithSources(std::string p_name, const ProjectOption& p_projectOption) noexcept;
 
   /**
    * @brief Add a source to the target.

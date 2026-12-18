@@ -52,9 +52,9 @@ Project::Project(Metadata&& p_metadata)
   addDefaultInterfaces();
 }
 
-Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
+Project::Project(const Metadata& p_metadata, std::string p_cmakePrefix)
     : m_metadata(p_metadata)
-    , m_cmakePrefix(p_cmakePrefix)
+    , m_cmakePrefix(std::move(p_cmakePrefix))
 {
   addDefaultPackages();
   addDefaultCompileOptions();
@@ -62,9 +62,9 @@ Project::Project(const Metadata& p_metadata, std::string_view p_cmakePrefix)
   addDefaultInterfaces();
 }
 
-Project::Project(Metadata&& p_metadata, std::string_view p_cmakePrefix)
+Project::Project(Metadata&& p_metadata, std::string p_cmakePrefix)
     : m_metadata(std::move(p_metadata))
-    , m_cmakePrefix(p_cmakePrefix)
+    , m_cmakePrefix(std::move(p_cmakePrefix))
 {
   addDefaultPackages();
   addDefaultCompileOptions();
@@ -94,7 +94,7 @@ std::string Project::addPrefixTo(std::string_view p_varName) const
 
 void Project::addCompileOptions(std::span<const Compiler> p_compilers, std::span<const std::string> p_compileOptions) noexcept
 {
-  for (const std::string_view compileOption : p_compileOptions)
+  for (const std::string& compileOption : p_compileOptions)
   {
     const auto it = m_compileOptions.find(CompileOptionLess::TransparentKey{ compileOption });
 
@@ -123,7 +123,7 @@ void Project::addCompileOptions(std::span<const Compiler> p_compilers, std::span
 {
   const auto projectOption = m_options.insert(p_projectOption).first;
 
-  for (const std::string_view compileOption : p_compileOptions)
+  for (const std::string& compileOption : p_compileOptions)
   {
     m_compileOptions.emplace(compileOption, p_compilers, *projectOption);
   }

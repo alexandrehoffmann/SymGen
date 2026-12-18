@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <span>
 #include <string>
-#include <string_view>
 #include <tuple>
+#include <utility>
 
 #include <SymGen/Compiler.hpp>
 #include <SymGen/ProjectOption.hpp>
@@ -12,30 +12,30 @@
 namespace symgen
 {
 
-CompileOption::CompileOption(std::string_view p_name, Compiler p_compiler) noexcept
-    : m_name(p_name)
+CompileOption::CompileOption(std::string p_name, Compiler p_compiler) noexcept
+    : m_name(std::move(p_name))
 {
   std::ranges::fill(m_isEnabledFor, false);
   enableFor(p_compiler);
 }
 
-CompileOption::CompileOption(std::string_view p_name, std::span<const Compiler> p_compilers) noexcept
-    : m_name(p_name)
+CompileOption::CompileOption(std::string p_name, std::span<const Compiler> p_compilers) noexcept
+    : m_name(std::move(p_name))
 {
   std::ranges::fill(m_isEnabledFor, false);
   enableFor(p_compilers);
 }
 
-CompileOption::CompileOption(std::string_view p_name, Compiler p_compiler, const ProjectOption& p_projectOption) noexcept
-    : m_name(p_name)
+CompileOption::CompileOption(std::string p_name, Compiler p_compiler, const ProjectOption& p_projectOption) noexcept
+    : m_name(std::move(p_name))
     , m_projectOption(ProjectOptionCRef(p_projectOption))
 {
   std::ranges::fill(m_isEnabledFor, false);
   enableFor(p_compiler);
 }
 
-CompileOption::CompileOption(std::string_view p_name, std::span<const Compiler> p_compilers, const ProjectOption& p_projectOption) noexcept
-    : m_name(p_name)
+CompileOption::CompileOption(std::string p_name, std::span<const Compiler> p_compilers, const ProjectOption& p_projectOption) noexcept
+    : m_name(std::move(p_name))
     , m_projectOption(ProjectOptionCRef(p_projectOption))
 {
   std::ranges::fill(m_isEnabledFor, false);

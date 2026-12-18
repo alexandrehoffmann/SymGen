@@ -33,7 +33,7 @@ public:
    * @param p_name The name of the target.
    * @param p_type The type of the library (STATIC, SHARED, MODULE).
    */
-  explicit Library(std::string_view p_name, Type p_type = Type::STATIC) noexcept;
+  explicit Library(std::string p_name, Type p_type = Type::STATIC) noexcept;
 
   /**
    * @brief Construct a new Library object with a name and project option.
@@ -41,7 +41,7 @@ public:
    * @param p_projectOption The project option associated with the target.
    * @param p_type The type of the library (STATIC, SHARED, MODULE).
    */
-  Library(std::string_view p_name, const ProjectOption& p_projectOption, Type p_type = Type::STATIC) noexcept;
+  Library(std::string p_name, const ProjectOption& p_projectOption, Type p_type = Type::STATIC) noexcept;
 
   /**
    * @brief Get the type of the library.
